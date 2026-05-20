@@ -1,34 +1,54 @@
 include .env
 export
 
-export PROJECT_ROOT := $(CURDIR)
+export PROJECT_ROOT=$(pwd)
 
 env-up:
-	docker compose up -d todoapp-postgres
+	@docker compose up -d todoapp-postgres
 
 env-down:
-	docker compose down todoapp-postgres
+	@docker compose down todoapp-postgres
+
+
+env-port-forward:
+	@docker compose up -d port-forwarder
+
+env-port-close:
+	@docker compose down port-forwarder
 
 env-cleanup:
-	@cleanup.bat
-
+	@read -p "Очистить все volume файлы окружения? Опасность утери данных.[y/N]: " ans; \
+	if [ "$$ans" = "y" ]; then \
+		docker compose down todoapp-postgres && \
+		rm -rf out/pgdata && \
+		echo "Файлы окружения очищены"; \
+	else \
+		echo "Очистка окружения отменена"; \
+	fi
 
 migrate-create:
-	@if "$(seq)"=="" ( \
-		echo Отсутствует необходимый параметр seq. Пример: seq=init && \
-		exit 1 \
-	)
-	docker compose run --rm todo-postgres-migrate create -ext sql -dir /migrations -seq "$(seq)"
+	@if [ -z "$(seq)" ]; then \
+		echo "Отсутствует необходимый параметр seq. Пример: seq=init"; \
+		exit 1; \
+	fi
+	docker compose run --rm todo-postgres-migrate \
+		create \
+		-ext sql \
+		-dir /migrations \
+		-seq "$(seq)"
 
-migrate-up:
+migrate-up:		
 	make migrate-action action=up
 
-migrate-down:
+migrate-down:		
 	make migrate-action action=down
 
-migrate-action:
-	@if "$(action)"=="" ( \
-		echo Отсутствует необходимый параметр action. Пример: action=up && \
-		exit /b 1 \
-	)
-	docker compose run --rm todo-postgres-migrate -path /migrations -database "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@todoapp-postgres:5432/$(POSTGRES_DB)?sslmode=disable" $(action)
+migrate-action:	
+	if [ -z "$(action)" ]; then \
+		echo "Отсутствует необходимый параметр action. Пример: action=up1"; \
+		exit 1; \
+	fi	
+	docker compose run --rm todo-postgres-migrate \
+		-path /migrations \
+		-database "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@todoapp-postgres:5432/${POSTGRES_DB}?sslmode=disable" \
+		$(action)
